@@ -18,6 +18,7 @@ import com.family.tvguard.data.GuardPrefs
 import com.family.tvguard.data.QuizQuestion
 import com.family.tvguard.service.GuardService
 import com.family.tvguard.service.KeepAliveScheduler
+import com.family.tvguard.util.PanelPower
 
 /**
  * Fullscreen lock. M2 quiz is D-pad friendly: arrows move focus, OK/Enter selects.
@@ -30,6 +31,8 @@ class LockActivity : AppCompatActivity() {
     private var focusedChoice = 0
 
     private var wasQuizPending = false
+    /** First resume after a wake broadcast may run before the panel flag flips. */
+    private var allowHiddenWake = false
 
     private val refresh = object : Runnable {
         override fun run() {
@@ -60,9 +63,10 @@ class LockActivity : AppCompatActivity() {
         // Alarm / full-screen intent can open this while a parent unlock is active.
         // Close before drawing so an in-flight alarm does not flash the lock UI.
         GuardService.start(this)
-        val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
-        if (!pm.isInteractive) {
-            // Do not pull the panel back on during standby. The next wake alarm reopens us.
+        // A user-wake launch (SCREEN_ON / IPO / boot) must stay up even if
+        // isInteractive has not flipped yet. A standby alarm must not.
+        allowHiddenWake = fromWake() && !PanelPower.isOn(this)
+        if (!PanelPower.isOn(this) && !allowHiddenWake) {
             isResumed = false
             KeepAliveScheduler.armForStandby(this)
             finish()
@@ -130,12 +134,12 @@ class LockActivity : AppCompatActivity() {
             finish()
             return
         }
-        val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
-        if (!pm.isInteractive) {
+        if (!PanelPower.isOn(this) && !allowHiddenWake) {
             isResumed = false
             finish()
             return
         }
+        allowHiddenWake = false
         isResumed = true
         enterImmersive()
         if (!prefs.isEffectivelyLocked()) {
@@ -314,6 +318,9 @@ class LockActivity : AppCompatActivity() {
         }
     }
 
+    private fun fromWake(): Boolean =
+        intent?.getBooleanExtra(EXTRA_FROM_WAKE, false) == true
+
     private fun enterImmersive() {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility =
@@ -339,7 +346,9 @@ class LockActivity : AppCompatActivity() {
             isResumed = false
         }
 
-        fun intent(ctx: android.content.Context) =
+        const val EXTRA_FROM_WAKE = "fromWake"
+
+        fun intent(ctx: android.content.Context, fromWake: Boolean = false) =
             android.content.Intent(ctx, LockActivity::class.java).apply {
                 addFlags(
                     android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -348,6 +357,7 @@ class LockActivity : AppCompatActivity() {
                         android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
                         android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION
                 )
+                if (fromWake) putExtra(EXTRA_FROM_WAKE, true)
             }
     }
 }

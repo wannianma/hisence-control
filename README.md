@@ -1,8 +1,8 @@
-# 家庭电视锁 TvGuard M2.18
+# 家庭电视锁 TvGuard M2.19
 
 `com.family.tvguard` — Hisense VIDAA / Android TV 家长锁屏 + 局域网控制 + 英语答题。
 
-当前：`versionCode 20` / `1.0.0-m2.18`
+当前：`versionCode 21` / `1.0.0-m2.19`
 
 ## 构建
 
@@ -58,7 +58,7 @@ adb shell appops get com.family.tvguard GET_USAGE_STATS
 
 未授权时自动回退 `getRunningTasks` / 前台进程启发式，**不会**因此无法锁屏。
 
-## 开机 / 每次待机唤醒（m2.18）
+## 开机 / 每次待机唤醒（m2.19）
 
 海信 M7332 的电源键是待机（MediaTek IPO），不是冷启动，所以只听 `BOOT_COMPLETED` 不够。m2.17 灭屏后会挂墙钟闹钟，但有两处会把下一次拉起弄丢：跟进闹钟用会停走的 `elapsedRealtime` 做去重，闹钟在亮屏前先响时不再预约下一次；持久化 Job 在自己还没结束时去检查 pending，于是跑完就没有下一发。进程被待机杀掉后，动态注册的 `SCREEN_ON` 也不在了。
 
@@ -69,6 +69,8 @@ m2.18：
 - 精确闹钟不再走 `setExactAndAllowWhileIdle`，避免心跳把系统的 idle 配额占满、把待机闹钟推迟
 - `BOOT_COMPLETED` 单独放一个 intent-filter。运行中若发现开机广播组件被关掉，会重新打开
 - 仍然不用会把电视自己点亮的 wakeup 闹钟。解锁窗口、彻底解锁、答题、每日配额不变
+
+m2.19：亮屏、开机和 MediaTek `QUICKBOOT_POWERON` / IPO 在广播回调里直接拉锁屏。面板是否亮着同时看 `isInteractive` 和 `Display.STATE_ON`，避免海信已经出画、系统仍报未交互时把锁屏关掉。
 
 海信/VIDAA 仍可能杀掉未白名单进程。若开机后还是能直接用别的应用：
 

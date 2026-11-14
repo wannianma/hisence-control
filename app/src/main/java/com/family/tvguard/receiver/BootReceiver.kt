@@ -46,7 +46,7 @@ class BootReceiver : BroadcastReceiver() {
                 GuardService.start(appCtx, showLock = wake)
                 // Start the activity from this receiver. Hisense drops the same
                 // startActivity once it is only coming from GuardService.
-                if (wake) KeepAliveScheduler.bringLockToFront(appCtx)
+                if (wake) KeepAliveScheduler.bringLockToFront(appCtx, force = true)
             }
         } catch (e: Exception) {
             Log.e(TvGuardApp.TAG, "BootReceiver failed: ${e.message}", e)
@@ -90,6 +90,8 @@ class BootReceiver : BroadcastReceiver() {
             "android.intent.action.ACTION_BOOT_IPO",
             "android.intent.action.ACTION_PREBOOT_IPO",
             "com.mediatek.intent.action.ACTION_BOOT_IPO",
+            "com.mediatek.intent.action.BOOT_IPO",
+            "com.mediatek.intent.action.QUICKBOOT_POWERON",
             "android.intent.action.ACTION_SHUTDOWN_IPO",
             Intent.ACTION_SHUTDOWN,
         )
@@ -104,7 +106,9 @@ class BootReceiver : BroadcastReceiver() {
                 action == Intent.ACTION_USER_PRESENT ||
                 action == "android.intent.action.ACTION_BOOT_IPO" ||
                 action == "com.mediatek.intent.action.ACTION_BOOT_IPO" ||
+                action == "com.mediatek.intent.action.BOOT_IPO" ||
                 action == "android.intent.action.QUICKBOOT_POWERON" ||
-                action == "com.htc.intent.action.QUICKBOOT_POWERON"
+                action == "com.htc.intent.action.QUICKBOOT_POWERON" ||
+                action == "com.mediatek.intent.action.QUICKBOOT_POWERON"
     }
 }

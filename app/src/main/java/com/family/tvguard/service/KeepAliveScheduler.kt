@@ -8,12 +8,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import com.family.tvguard.TvGuardApp
 import com.family.tvguard.receiver.KeepAliveReceiver
 import com.family.tvguard.ui.LockActivity
+import com.family.tvguard.util.PanelPower
 
 /**
  * Restart nudges for [GuardService] without Device Owner.
@@ -104,20 +104,20 @@ object KeepAliveScheduler {
     }
 
     /**
-     * Raise the lock only when the panel is already on.
-     * Tries startActivity from the caller (boot/alarm receivers still have a
-     * short start exemption on Android 9) and also asks AlarmManager to deliver
+     * Raise the lock when the panel is on, or when [force] is a user-wake
+     * broadcast (SCREEN_ON / IPO / boot) that arrived before isInteractive flips.
+     * Tries startActivity from the caller — boot and screen receivers still have
+     * a short start exemption on Android 9 — and also asks AlarmManager to deliver
      * the activity, because Hisense ignores startActivity from GuardService.
      */
-    fun bringLockToFront(context: Context) {
+    fun bringLockToFront(context: Context, force: Boolean = false) {
         val appCtx = context.applicationContext
-        val interactive = (appCtx.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
-        if (!interactive) return
+        if (!force && !PanelPower.isOn(appCtx)) return
         val app = appCtx as? TvGuardApp ?: return
         if (!app.ensurePrefs()) return
         if (!app.prefs.isEffectivelyLocked()) return
         try {
-            appCtx.startActivity(LockActivity.intent(appCtx))
+            appCtx.startActivity(LockActivity.intent(appCtx, fromWake = true))
         } catch (e: Exception) {
             Log.e(TvGuardApp.TAG, "start LockActivity failed: ${e.message}", e)
         }
@@ -206,7 +206,7 @@ object KeepAliveScheduler {
             val pi = PendingIntent.getActivity(
                 context,
                 REQ_LOCK_ACTIVITY,
-                LockActivity.intent(context),
+                LockActivity.intent(context, fromWake = true),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             try {

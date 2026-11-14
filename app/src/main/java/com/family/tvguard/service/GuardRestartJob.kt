@@ -2,13 +2,12 @@ package com.family.tvguard.service
 
 import android.app.job.JobParameters
 import android.app.job.JobService
-import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.util.Log
 import com.family.tvguard.TvGuardApp
 import com.family.tvguard.ui.LockActivity
+import com.family.tvguard.util.PanelPower
 
 /**
  * Persisted JobScheduler entry. The system restores this after reboot / IPO wake
@@ -18,7 +17,7 @@ class GuardRestartJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Log.i(TvGuardApp.TAG, "GuardRestartJob start id=${params.jobId}")
         val appCtx = applicationContext
-        val interactive = (appCtx.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
+        val interactive = PanelPower.isOn(appCtx)
         if (interactive) {
             GuardService.start(appCtx, showLock = true)
             KeepAliveScheduler.bringLockToFront(appCtx)
@@ -30,7 +29,7 @@ class GuardRestartJob : JobService() {
         // JOB_SOON is still pending until this method returns, so schedule() will not
         // replace it. Arm the next one after it drops out, or a standby wake has nothing left.
         Handler(Looper.getMainLooper()).post {
-            val on = (appCtx.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
+            val on = PanelPower.isOn(appCtx)
             if (on) {
                 KeepAliveScheduler.armSoonJob(appCtx)
             } else {
