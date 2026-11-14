@@ -11,8 +11,8 @@ android {
         applicationId = "com.family.tvguard"
         minSdk = 28
         targetSdk = 34
-        versionCode = 19
-        versionName = "1.0.0-m2.17"
+        versionCode = 21
+        versionName = "1.0.0-m2.19"
         // TV leanback optional; keep phone/tablet/TV installable
     }
 

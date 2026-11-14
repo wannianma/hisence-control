@@ -14,7 +14,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -23,8 +22,10 @@ import com.family.tvguard.R
 import com.family.tvguard.TvGuardApp
 import com.family.tvguard.data.GuardPrefs
 import com.family.tvguard.net.AdminHttpServer
+import com.family.tvguard.receiver.BootReceiver
 import com.family.tvguard.ui.LockActivity
 import com.family.tvguard.ui.MainActivity
+import com.family.tvguard.util.PanelPower
 import com.family.tvguard.util.UsageAccessHelper
 
 /**
@@ -226,8 +227,7 @@ class GuardService : Service() {
         updateNotification()
     }
 
-    private fun isPanelInteractive(): Boolean =
-        (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
+    private fun isPanelInteractive(): Boolean = PanelPower.isOn(this)
 
     private fun enforceLockIfNeeded(force: Boolean) {
         val prefs = TvGuardApp.instance.prefs
@@ -284,16 +284,7 @@ class GuardService : Service() {
 
     private fun bringLockToFront() {
         try {
-            val intent = LockActivity.intent(this).apply {
-                addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
-                        Intent.FLAG_ACTIVITY_NO_USER_ACTION
-                )
-            }
-            startActivity(intent)
+            startActivity(LockActivity.intent(this, fromWake = true))
         } catch (e: Exception) {
             Log.e(TvGuardApp.TAG, "start LockActivity failed: ${e.message}", e)
         }
@@ -361,7 +352,7 @@ class GuardService : Service() {
         return PendingIntent.getActivity(
             this,
             REQ_LOCK_ALARM,
-            LockActivity.intent(this),
+            LockActivity.intent(this, fromWake = true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
@@ -422,7 +413,7 @@ class GuardService : Service() {
     private fun buildLockFullscreenNotification(): Notification {
         val full = PendingIntent.getActivity(
             this, 2,
-            LockActivity.intent(this),
+            LockActivity.intent(this, fromWake = true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         return NotificationCompat.Builder(this, CHANNEL_LOCK)
@@ -470,6 +461,7 @@ class GuardService : Service() {
 
         fun start(context: Context, showLock: Boolean = false) {
             val appCtx = context.applicationContext
+            BootReceiver.ensureEnabled(appCtx)
             val app = appCtx as? TvGuardApp
             if (app != null && !app.ensurePrefs()) {
                 Log.i(TvGuardApp.TAG, "GuardService.start deferred until user unlock showLock=$showLock")

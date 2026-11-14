@@ -93,6 +93,8 @@ class TvGuardApp : Application() {
             addAction(Intent.ACTION_DREAMING_STOPPED)
             addAction(Intent.ACTION_SHUTDOWN)
             addAction(ACTION_BOOT_IPO)
+            addAction(ACTION_MTK_BOOT_IPO)
+            addAction(ACTION_MTK_QUICKBOOT)
             addAction(ACTION_SHUTDOWN_IPO)
         }
         val receiver = object : BroadcastReceiver() {
@@ -115,8 +117,13 @@ class TvGuardApp : Application() {
                     action == Intent.ACTION_USER_PRESENT ||
                     action == Intent.ACTION_USER_UNLOCKED ||
                     action == Intent.ACTION_DREAMING_STOPPED ||
-                    action == ACTION_BOOT_IPO
+                    action == ACTION_BOOT_IPO ||
+                    action == ACTION_MTK_BOOT_IPO ||
+                    action == ACTION_MTK_QUICKBOOT
                 GuardService.start(appCtx, showLock = showLock)
+                // Hisense drops startActivity from the service. Do it here, while
+                // this receiver still has the wake broadcast's start exemption.
+                if (showLock) KeepAliveScheduler.bringLockToFront(appCtx, force = true)
             }
         }
         runtimeReceiver = receiver
@@ -132,6 +139,8 @@ class TvGuardApp : Application() {
         const val TAG = "TvGuard"
         private const val ACTION_BOOT_IPO = "android.intent.action.ACTION_BOOT_IPO"
         private const val ACTION_SHUTDOWN_IPO = "android.intent.action.ACTION_SHUTDOWN_IPO"
+        private const val ACTION_MTK_BOOT_IPO = "com.mediatek.intent.action.BOOT_IPO"
+        private const val ACTION_MTK_QUICKBOOT = "com.mediatek.intent.action.QUICKBOOT_POWERON"
 
         lateinit var instance: TvGuardApp
             private set
